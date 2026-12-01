@@ -39,6 +39,17 @@
 > git push origin demand-gen
 > ```
 > Changes we send back upstream as pull requests drop out of this list once they are merged.
+>
+> **Two checkouts on Marco's Mac (for agents working here)**
+> - `~/src/adloop` is the **live MCP**: `/usr/local/bin/python3.11` loads it in development mode, and Claude
+>   Desktop / Claude Code start it from there. Keep it on `demand-gen`; never edit it or switch branches there,
+>   or the running MCP changes under the user.
+> - `~/src/mcp-adloop` is where the work happens: feature branches, upstream PRs, tests (its own uv `.venv`).
+> - **After pushing to `origin/demand-gen`, remind Marco to update the live MCP** (or do it with his OK):
+>   ```bash
+>   git -C ~/src/adloop pull
+>   ```
+>   then restart Claude so the new tools load.
 
 <div align="center">
 
