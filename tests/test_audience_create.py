@@ -136,46 +136,46 @@ class TestLookalikeDraft:
 class TestAudienceDraft:
     def test_preview_with_ad_group(self, tmp_path):
         with _gaql():
-            preview = audience_create.draft_audience(
+            preview = audience_create.draft_demand_gen_audience(
                 _config(tmp_path), customer_id="1", name="Runners mix", custom_audience_ids=["21"],
                 user_list_ids=["11"], ad_group_id="7",
             )
         changes = preview["changes"]
-        assert preview["operation"] == "create_audience"
+        assert preview["operation"] == "create_demand_gen_audience"
         assert changes["segment_logic"] == "OR"
         assert [s["kind"] for s in changes["segments"]] == ["custom_audience", "user_list"]
         assert changes["ad_group"]["ad_group_id"] == "7"
 
     def test_unknown_ids_and_names_are_refused(self, tmp_path):
         with _gaql():
-            result = audience_create.draft_audience(
+            result = audience_create.draft_demand_gen_audience(
                 _config(tmp_path), customer_id="1", name="existing MIX", custom_audience_ids=["22"], user_list_ids=["98"],
             )
         details = _details(result)
         assert "already exists" in details and "22 are not custom segments" in details and "98 are not lists" in details
-        empty = audience_create.draft_audience(_config(tmp_path), customer_id="1", name="x")
+        empty = audience_create.draft_demand_gen_audience(_config(tmp_path), customer_id="1", name="x")
         assert "at least one of custom_audience_ids or user_list_ids" in _details(empty)
 
     def test_ad_group_must_be_grouped_demand_gen(self, tmp_path):
         kwargs = dict(customer_id="1", name="Mix", user_list_ids=["11"], ad_group_id="7")
         with _gaql(channel="DISPLAY"):
-            display = audience_create.draft_audience(_config(tmp_path), **kwargs)
+            display = audience_create.draft_demand_gen_audience(_config(tmp_path), **kwargs)
         with _gaql(grouped=False):
-            ungrouped = audience_create.draft_audience(_config(tmp_path), **kwargs)
+            ungrouped = audience_create.draft_demand_gen_audience(_config(tmp_path), **kwargs)
         with _gaql(ad_groups=False):
-            missing = audience_create.draft_audience(_config(tmp_path), **kwargs)
+            missing = audience_create.draft_demand_gen_audience(_config(tmp_path), **kwargs)
         with _gaql(has_audience=True):
-            taken = audience_create.draft_audience(_config(tmp_path), **kwargs)
+            taken = audience_create.draft_demand_gen_audience(_config(tmp_path), **kwargs)
         assert "already has an audience" in _details(taken)
         assert "only to Demand Gen ad groups" in _details(display)
         assert "use_audience_grouped" in _details(ungrouped)
         assert "was not found" in _details(missing)
 
     def test_blocked_operation(self, tmp_path):
-        result = audience_create.draft_audience(
-            _config(tmp_path, blocked_operations=["create_audience"]), customer_id="1", name="x", user_list_ids=["11"],
+        result = audience_create.draft_demand_gen_audience(
+            _config(tmp_path, blocked_operations=["create_demand_gen_audience"]), customer_id="1", name="x", user_list_ids=["11"],
         )
-        assert "create_audience" in result["error"]
+        assert "create_demand_gen_audience" in result["error"]
 
 
 class _FakeClient:
@@ -244,7 +244,7 @@ class TestApply:
 
     def test_audience_segments_and_ad_group_criterion_in_one_mutate(self):
         client = _FakeClient()
-        result = audience_create.apply_create_audience(client, "123", {
+        result = audience_create.apply_create_demand_gen_audience(client, "123", {
             "name": "Mix", "description": None,
             "segments": [{"kind": "custom_audience", "id": "21", "name": "c"}, {"kind": "user_list", "id": "11", "name": "u"}],
             "ad_group": {"ad_group_id": "7"},
@@ -264,7 +264,7 @@ class TestApply:
 
     def test_audience_without_ad_group(self):
         client = _FakeClient()
-        result = audience_create.apply_create_audience(client, "123", {
+        result = audience_create.apply_create_demand_gen_audience(client, "123", {
             "name": "Mix", "segments": [{"kind": "user_list", "id": "11", "name": "u"}], "ad_group": None,
         })
         (op,) = client.sent["mutate"]
@@ -293,7 +293,7 @@ class TestApply:
         audience_create.apply_create_lookalike_list(wrapped, "123", {
             "name": "LAL", "seed_user_list_ids": ["11"], "expansion_level": "BALANCED", "country_codes": [],
         })
-        audience_create.apply_create_audience(wrapped, "123", {
+        audience_create.apply_create_demand_gen_audience(wrapped, "123", {
             "name": "Mix", "segments": [{"kind": "user_list", "id": "11", "name": "u"}], "ad_group": {"ad_group_id": "7"},
         })
         assert wrapped.validated_calls == 2 and wrapped.skipped_calls == 0

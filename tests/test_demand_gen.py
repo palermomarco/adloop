@@ -11,6 +11,7 @@ from adloop.ads import demand_gen
 from adloop.ads.client import GOOGLE_ADS_API_VERSION
 from adloop.config import AdLoopConfig, SafetyConfig
 from adloop.safety import preview as preview_store
+from adloop.safety.outcomes import PartialApplyError
 from adloop.safety.preview import InMemoryPlanStore
 
 
@@ -166,14 +167,15 @@ class TestCampaignMutate:
             return SimpleNamespace(mutate_operation_responses=names)
 
         client._service.mutate = mutate
-        with patch("adloop.ads.write._extract_resource_name", side_effect=lambda r: r):
-            result = demand_gen.apply_create_demand_gen_campaign(client, "1", changes)
+        with patch("adloop.ads.write._extract_resource_name", side_effect=lambda r: r), pytest.raises(
+            PartialApplyError
+        ) as failed:
+            demand_gen.apply_create_demand_gen_campaign(client, "1", changes)
         off = calls[1][0].ad_group_operation
         assert off.update.resource_name == "customers/1/adGroups/9" and not off.update.optimized_targeting_enabled
         assert list(off.update_mask.paths) == ["optimized_targeting_enabled"]
-        # The campaign exists, so the failed follow-up is reported, not raised.
-        assert result["campaign"] == "customers/1/campaigns/8"
-        assert "NOT VERIFIED OFF" in result["optimized_targeting"]
+        # The campaign exists: the plan is retired with what was created.
+        assert failed.value.created["campaign"] == "customers/1/campaigns/8"
 
         _, ops = self._ops(bidding_strategy="MAXIMIZE_CONVERSIONS")
         assert ops[1].campaign_operation.create._pb.HasField("maximize_conversions")
@@ -192,7 +194,7 @@ def _ad(tmp_path, url_error=None, **overrides):
         customer_id="1234567890", ad_group_id="555", final_url="https://example.com/",
         headlines=["Headline one"], descriptions=["A description"], business_name="Example Co",
         marketing_image_asset_ids=["11"], square_image_asset_ids=["12"], portrait_image_asset_ids=["13"],
-        logo_asset_ids=["14"], call_to_action="Scopri di più",
+        logo_asset_ids=["14"], call_to_action="Learn more",
     )
     kwargs.update(overrides)
     with patch.object(demand_gen, "_library_images", return_value=_LIBRARY), patch(
@@ -239,7 +241,7 @@ def test_ad_mutate_builds_a_paused_multi_asset_ad():
         "ad_group_id": "555", "ad_name": "Ad 1", "final_url": "https://example.com/",
         "headlines": ["H1", "H2"], "descriptions": ["D1"], "business_name": "Example Co",
         "marketing_image_asset_ids": ["11"], "square_image_asset_ids": ["12"], "portrait_image_asset_ids": ["13"],
-        "logo_asset_ids": ["14"], "call_to_action": "Scopri di più",
+        "logo_asset_ids": ["14"], "call_to_action": "Learn more",
     })
     (op,) = client.sent
     ad_group_ad = op.ad_group_ad_operation.create
@@ -248,7 +250,7 @@ def test_ad_mutate_builds_a_paused_multi_asset_ad():
     assert list(ad_group_ad.ad.final_urls) == ["https://example.com/"]
     info = ad_group_ad.ad.demand_gen_multi_asset_ad
     assert [h.text for h in info.headlines] == ["H1", "H2"]
-    assert info.business_name == "Example Co" and info.call_to_action_text == "Scopri di più"
+    assert info.business_name == "Example Co" and info.call_to_action_text == "Learn more"
     assert [i.asset for i in info.marketing_images] == ["customers/1234567890/assets/11"]
     assert [i.asset for i in info.square_marketing_images] == ["customers/1234567890/assets/12"]
     assert [i.asset for i in info.portrait_marketing_images] == ["customers/1234567890/assets/13"]

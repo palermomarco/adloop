@@ -5093,7 +5093,7 @@ def _dispatch_ads_plan(client: object, cid: str, plan: object) -> dict:
     from adloop.ads.demand_gen import apply_create_demand_gen_ad, apply_create_demand_gen_campaign
     from adloop.ads.image_library import apply_create_library_image_assets
     from adloop.ads.audience_create import (
-        apply_create_audience,
+        apply_create_demand_gen_audience,
         apply_create_custom_segment,
         apply_create_lookalike_list,
     )
@@ -5120,7 +5120,7 @@ def _dispatch_ads_plan(client: object, cid: str, plan: object) -> dict:
         "create_library_image_assets": apply_create_library_image_assets,
         "create_custom_segment": apply_create_custom_segment,
         "create_lookalike_list": apply_create_lookalike_list,
-        "create_audience": apply_create_audience,
+        "create_demand_gen_audience": apply_create_demand_gen_audience,
         "update_asset_group_assets": _apply_asset_group_assets,
         "update_asset_group_signals": _apply_asset_group_signals,
         "update_pmax_product_filter": _apply_pmax_product_filter,

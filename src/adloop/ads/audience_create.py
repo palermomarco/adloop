@@ -12,7 +12,7 @@ Three draft tools, each one atomic request:
   seeds together need at least 100 active matched people, below that Google
   marks the segment Ineligible without an error. The list is immutable: other
   seeds, level or countries mean a new list.
-- ``draft_audience`` creates an Audience (scope CUSTOMER) from custom segments
+- ``draft_demand_gen_audience`` creates an Audience (scope CUSTOMER) from custom segments
   and user lists (lookalikes included). All segments go in ONE
   AudienceSegmentDimension, whose segments Google OR-s ("users are included if
   they belong to at least one segment"). With ``ad_group_id`` the same
@@ -134,7 +134,7 @@ def draft_custom_segment(
         warnings.append("SEARCH reaches people by what they searched on Google; AUTO lets Google also use interests and browsing.")
     warnings.append(
         "Custom segments reach people matching ANY member. They can target Demand Gen (inside an audience, "
-        "see draft_audience), Display and Video, never Search campaigns."
+        "see draft_demand_gen_audience), Display and Video, never Search campaigns."
     )
 
     plan = ChangePlan(
@@ -181,7 +181,7 @@ def apply_create_custom_segment(client: object, cid: str, changes: dict) -> dict
         "custom_audience": resource,
         "custom_audience_id": resource.rsplit("/", 1)[-1],
         "members": len(changes["urls"]) + len(changes["keywords"]),
-        "next_steps": "Combine it into an audience with draft_audience(custom_audience_ids=[...]) to use it in Demand Gen.",
+        "next_steps": "Combine it into an audience with draft_demand_gen_audience(custom_audience_ids=[...]) to use it in Demand Gen.",
     }
 
 
@@ -288,11 +288,11 @@ def apply_create_lookalike_list(client: object, cid: str, changes: dict) -> dict
     return {
         "user_list": resource,
         "user_list_id": resource.rsplit("/", 1)[-1],
-        "next_steps": "Use it in Demand Gen through an audience: draft_audience(user_list_ids=[...]).",
+        "next_steps": "Use it in Demand Gen through an audience: draft_demand_gen_audience(user_list_ids=[...]).",
     }
 
 
-def draft_audience(
+def draft_demand_gen_audience(
     config: AdLoopConfig,
     *,
     customer_id: str = "",
@@ -309,7 +309,7 @@ def draft_audience(
     from adloop.safety.preview import ChangePlan, store_plan
 
     try:
-        check_blocked_operation("create_audience", config.safety)
+        check_blocked_operation("create_demand_gen_audience", config.safety)
     except SafetyViolation as e:
         return {"error": str(e)}
 
@@ -400,7 +400,7 @@ def draft_audience(
     )
 
     plan = ChangePlan(
-        operation="create_audience",
+        operation="create_demand_gen_audience",
         entity_type="audience",
         entity_id=ad_group_id,
         customer_id=customer_id,
@@ -419,7 +419,7 @@ def draft_audience(
     return preview
 
 
-def apply_create_audience(client: object, cid: str, changes: dict) -> dict:
+def apply_create_demand_gen_audience(client: object, cid: str, changes: dict) -> dict:
     """One GoogleAdsService.Mutate: the audience, then its ad group criterion (temporary id -1)."""
     service = client.get_service("GoogleAdsService")
     operations = []

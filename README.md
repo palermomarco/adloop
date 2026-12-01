@@ -17,7 +17,7 @@
 > - **Asset library uploads:** `draft_library_image_assets` uploads images and logos without linking them
 >   to a campaign and returns their asset ids.
 > - **Audiences:** `draft_custom_segment` (URLs and search terms), `draft_lookalike_list` (from seed user
->   lists) and `draft_audience` (combines segments and lists, optionally attached to a Demand Gen ad group).
+>   lists) and `draft_demand_gen_audience` (combines segments and lists, optionally attached to a Demand Gen ad group).
 > - **Campaign dates:** `update_campaign` takes `end_date` (set or remove) and `start_date` (e.g. bring a
 >   scheduled start forward to today).
 > - **Fix:** approval and upload cards no longer fail with "Couldn't load this widget" when

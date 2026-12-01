@@ -3937,7 +3937,7 @@ def draft_campaign(
     bidding_strategy (TARGET_SPEND = Maximize clicks, MAXIMIZE_CONVERSIONS or
     TARGET_CPA), target_cpa, max_cpc, ad_group_name, geo_target_ids,
     language_ids, start_date, end_date, channels and optimized_targeting; the
-    other arguments are ignored. Next: draft_audience for the ad group's
+    other arguments are ignored. Next: draft_demand_gen_audience for the ad group's
     audience, draft_library_image_assets and draft_demand_gen_ad for the ad.
 
     Returns a preview with a plan_id plus any warnings (e.g. a daily budget
@@ -4174,8 +4174,8 @@ def draft_custom_segment(
     A custom segment reaches people who browse sites like the URLs or who
     search for / are interested in the terms (any of them: members are
     OR-ed). Custom segments cannot be attached to Search campaigns; in
-    Demand Gen they are used inside an audience (draft_audience). The applied
-    result returns custom_audience_id for draft_audience.
+    Demand Gen they are used inside an audience (draft_demand_gen_audience). The applied
+    result returns custom_audience_id for draft_demand_gen_audience.
 
     Args:
         name: Segment name, unique in the account.
@@ -4217,7 +4217,7 @@ def draft_lookalike_list(
     get_audience_lists). Lookalikes only work in Demand Gen, cannot be edited
     after creation, and stay ineligible while the seeds together have fewer
     than 100 matched people. The applied result returns user_list_id for
-    draft_audience.
+    draft_demand_gen_audience.
 
     Args:
         name: List name, unique in the account.
@@ -4243,9 +4243,9 @@ def draft_lookalike_list(
     )
 
 
-@_tool(title="Draft an audience", annotations=_WRITE, tags={"ads"})
+@_tool(title="Draft a Demand Gen audience", annotations=_WRITE, tags={"ads"})
 @_safe
-def draft_audience(
+def draft_demand_gen_audience(
     name: str,
     custom_audience_ids: _StrList = [],  # noqa: B006
     user_list_ids: _StrList = [],  # noqa: B006
@@ -4271,7 +4271,7 @@ def draft_audience(
         customer_id: Google Ads customer ID (digits, dashes optional).
             Defaults to the configured account.
     """
-    from adloop.ads.audience_create import draft_audience as _impl
+    from adloop.ads.audience_create import draft_demand_gen_audience as _impl
 
     return _impl(
         current_config(),

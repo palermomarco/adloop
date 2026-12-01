@@ -133,7 +133,7 @@ def draft_demand_gen_campaign(
         )
     warnings.append(
         "The campaign is created PAUSED and cannot serve until the ad group has an audience "
-        "(draft_audience) and an ad (draft_demand_gen_ad)."
+        "(draft_demand_gen_audience) and an ad (draft_demand_gen_ad)."
     )
 
     plan = ChangePlan(
@@ -250,27 +250,31 @@ def apply_create_demand_gen_campaign(client: object, cid: str, changes: dict) ->
         "campaign_budget": names[0],
         "campaign": names[1],
         "ad_group": names[2],
-        "optimized_targeting": bool(changes.get("optimized_targeting")),
         "status": "PAUSED",
         "next_steps": (
-            "Attach an audience with draft_audience(ad_group_id=...), upload images with "
+            "Attach an audience with draft_demand_gen_audience(ad_group_id=...), upload images with "
             "draft_library_image_assets, add the ad with draft_demand_gen_ad, then enable the "
             "campaign with enable_entity(entity_type='campaign')."
         ),
     }
     if not changes.get("optimized_targeting") and names[2]:
         # The field has no presence, so False cannot be sent on create, and
-        # Google refuses an update of a temporary id in the same request. The
-        # campaign already exists (PAUSED), so a failure here is reported,
-        # not raised: raising would invite a second, duplicate apply.
+        # Google refuses an update of a temporary id in the same request.
         op = client.get_type("MutateOperation")
         op.ad_group_operation.update.resource_name = names[2]
         op.ad_group_operation.update.optimized_targeting_enabled = False
         op.ad_group_operation.update_mask.paths.append("optimized_targeting_enabled")
         try:
             service.mutate(customer_id=cid, mutate_operations=[op])
-        except Exception as e:  # noqa: BLE001
-            result["optimized_targeting"] = f"NOT VERIFIED OFF, check it in Google Ads before enabling: {e}"
+        except Exception as e:
+            from adloop.safety.outcomes import PartialApplyError
+
+            # The campaign exists (PAUSED): retire the plan so it is not created twice.
+            raise PartialApplyError(
+                f"The campaign was created PAUSED, but switching optimized targeting off failed ({e}). "
+                "Turn it off on the ad group in Google Ads before enabling the campaign.",
+                created={k: v for k, v in result.items() if k in ("campaign_budget", "campaign", "ad_group")},
+            ) from e
     return result
 
 
