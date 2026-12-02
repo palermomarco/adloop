@@ -2897,3 +2897,86 @@ def test_url_check_refuses_a_name_that_resolves_to_an_internal_address(monkeypat
     errors, _ = write._validate_urls([url], timeout=2)
 
     assert "non-public" in errors[url]
+
+
+def _channel_row(channel_type="DEMAND_GEN", strategy="SELECTED_CHANNELS", on=("gmail", "discover", "display")):
+    prefix = "ad_group.demand_gen_ad_group_settings.channel_controls"
+    row = {"campaign.advertising_channel_type": channel_type, f"{prefix}.channel_strategy": strategy}
+    for channel in ("youtube_in_stream", "youtube_in_feed", "youtube_shorts", "discover", "gmail", "display", "maps"):
+        row[f"{prefix}.selected_channels.{channel}"] = channel in on
+    return row
+
+
+def _patch_channel_query(monkeypatch, rows):
+    from adloop.ads import gaql
+
+    seen = []
+
+    def fake(_config, _cid, query):
+        seen.append(query)
+        return rows
+
+    monkeypatch.setattr(gaql, "execute_query", fake)
+    return seen
+
+
+def test_update_ad_group_channels_preview_shows_from_and_to(config, monkeypatch):
+    seen = _patch_channel_query(monkeypatch, [_channel_row()])
+
+    result = write.update_ad_group(config, customer_id="123", ad_group_id="2002", channels=["Discover"])
+
+    assert result["operation"] == "update_ad_group"
+    assert result["changes"]["channels"] == {"from": ["discover", "gmail", "display"], "to": ["discover"]}
+    assert "ad_group.id = 2002" in seen[0]
+
+
+def test_update_ad_group_channels_all_channels_baseline(config, monkeypatch):
+    _patch_channel_query(monkeypatch, [_channel_row(strategy="ALL_CHANNELS", on=())])
+
+    result = write.update_ad_group(config, customer_id="123", ad_group_id="2002", channels=["discover"])
+
+    assert result["changes"]["channels"]["from"] == ["ALL_CHANNELS"]
+
+
+@pytest.mark.parametrize(
+    ("channels", "row", "message"),
+    [
+        (["tiktok"], _channel_row(), "channels must be among"),
+        (["discover"], _channel_row(channel_type="SEARCH"), "only be changed on a Demand Gen ad group"),
+        (["discover"], _channel_row(on=("discover",)), "already serves on exactly"),
+    ],
+)
+def test_update_ad_group_channels_refusals(config, monkeypatch, channels, row, message):
+    _patch_channel_query(monkeypatch, [row])
+
+    result = write.update_ad_group(config, customer_id="123", ad_group_id="2002", channels=channels)
+
+    assert result["error"] == "Validation failed"
+    assert message in " ".join(result["details"])
+
+
+def test_update_ad_group_channels_refuses_non_numeric_id(config, monkeypatch):
+    seen = _patch_channel_query(monkeypatch, [_channel_row()])
+
+    result = write.update_ad_group(config, customer_id="123", ad_group_id="1 OR 1=1", channels=["discover"])
+
+    assert "ad_group_id must be numeric" in result["details"]
+    assert seen == []
+
+
+def test_apply_update_ad_group_sets_every_channel_flag():
+    ad_group_service = _FakeAdGroupService()
+    client = _FakeClient({"AdGroupService": ad_group_service})
+
+    write._apply_update_ad_group(
+        client, "1234567890",
+        {"ad_group_id": "2002", "channels": {"from": ["discover", "gmail", "display"], "to": ["discover"]}},
+    )
+
+    operation = ad_group_service.operations[0]
+    selected = operation.update.demand_gen_ad_group_settings.channel_controls.selected_channels
+    assert selected.discover is True
+    assert (selected.gmail, selected.display, selected.youtube_in_feed, selected.maps) == (False,) * 4
+    prefix = "demand_gen_ad_group_settings.channel_controls.selected_channels."
+    assert len(operation.update_mask.paths) == 7
+    assert all(p.startswith(prefix) for p in operation.update_mask.paths)

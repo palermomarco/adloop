@@ -5290,8 +5290,9 @@ def update_ad_group(
     customer_id: str = "",
     ad_group_name: str = "",
     max_cpc: float = 0,
+    channels: _StrList = [],  # noqa: B006
 ) -> dict:
-    """Draft an ad group update for name and/or manual CPC bid — returns a PREVIEW.
+    """Draft an ad group update for name, manual CPC bid and/or Demand Gen channels — returns a PREVIEW.
 
     A bid change applies only when the campaign uses MANUAL_CPC: automated
     bidding strategies ignore ad-group CPC bids, so such a change is refused
@@ -5307,7 +5308,12 @@ def update_ad_group(
         ad_group_name: New ad group name. Empty leaves the name unchanged.
         max_cpc: New maximum CPC bid in the account's currency (an amount, not
             micros). 0 leaves the bid unchanged; negative values are rejected.
-            At least one of ad_group_name or max_cpc is required.
+        channels: Demand Gen ad groups only: the complete list of channels the
+            ad group may serve on, among youtube_in_stream, youtube_in_feed,
+            youtube_shorts, discover, gmail, display, maps. Every channel not
+            listed is switched off. The preview shows the current channels next
+            to the new ones. Empty leaves the channels unchanged.
+            At least one of ad_group_name, max_cpc or channels is required.
     """
     from adloop.ads.write import update_ad_group as _impl
 
@@ -5317,6 +5323,7 @@ def update_ad_group(
         ad_group_id=ad_group_id,
         ad_group_name=ad_group_name,
         max_cpc=max_cpc,
+        channels=channels,
     )
 
 

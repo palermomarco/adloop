@@ -53,6 +53,60 @@ def _ids(values: list[str] | None) -> list[str]:
     return [str(v).strip() for v in (values or []) if str(v).strip()]
 
 
+_CHANNEL_CONTROLS = "ad_group.demand_gen_ad_group_settings.channel_controls"
+
+
+def channel_change(
+    config: AdLoopConfig, customer_id: str, ad_group_id: str, channels: list[str]
+) -> tuple[dict | None, list[str]]:
+    """Check a channel switch for an existing Demand Gen ad group.
+
+    Returns ({"from": [...], "to": [...]}, []) or (None, errors). "from" is
+    ["ALL_CHANNELS"] while the ad group still serves everywhere.
+    """
+    from adloop.ads.gaql import execute_query
+
+    wanted = sorted({str(c).strip().lower() for c in channels if str(c).strip()})
+    unknown = [c for c in wanted if c not in DEMAND_GEN_CHANNELS]
+    if unknown:
+        return None, [f"channels must be among {list(DEMAND_GEN_CHANNELS)}, got {unknown}"]
+    if not wanted:
+        return None, ["channels: name at least one channel"]
+    if not str(ad_group_id).isdigit():
+        return None, ["ad_group_id must be numeric"]
+
+    flags = [f"{_CHANNEL_CONTROLS}.selected_channels.{c}" for c in DEMAND_GEN_CHANNELS]
+    rows = execute_query(
+        config,
+        customer_id,
+        f"SELECT campaign.advertising_channel_type, {_CHANNEL_CONTROLS}.channel_strategy, "
+        f"{', '.join(flags)} FROM ad_group WHERE ad_group.id = {ad_group_id} LIMIT 1",
+    )
+    if not rows:
+        return None, [f"ad group {ad_group_id} not found"]
+    row = rows[0]
+    if row.get("campaign.advertising_channel_type") != "DEMAND_GEN":
+        return None, ["channels can only be changed on a Demand Gen ad group"]
+    if row.get(f"{_CHANNEL_CONTROLS}.channel_strategy") == "ALL_CHANNELS":
+        current = ["ALL_CHANNELS"]
+    else:
+        current = [c for c in DEMAND_GEN_CHANNELS if row.get(f"{_CHANNEL_CONTROLS}.selected_channels.{c}") is True]
+    if sorted(current) == wanted:
+        return None, [f"ad group {ad_group_id} already serves on exactly {wanted}"]
+    return {"from": current, "to": wanted}, []
+
+
+def set_selected_channels(ad_group: object, channels: list[str]) -> list[str]:
+    """Write every channel flag on an AdGroup proto; return the field-mask paths."""
+    selected = ad_group.demand_gen_ad_group_settings.channel_controls.selected_channels
+    paths = []
+    # Google wants every flag stated, so the unchosen ones are sent as False.
+    for channel in DEMAND_GEN_CHANNELS:
+        setattr(selected, channel, channel in channels)
+        paths.append(f"demand_gen_ad_group_settings.channel_controls.selected_channels.{channel}")
+    return paths
+
+
 def draft_demand_gen_campaign(
     config: AdLoopConfig,
     *,

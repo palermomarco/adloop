@@ -1945,8 +1945,9 @@ def update_ad_group(
     ad_group_id: str = "",
     ad_group_name: str = "",
     max_cpc: float = 0,
+    channels: list[str] | None = None,
 ) -> dict:
-    """Draft an ad group update for name and manual CPC bid."""
+    """Draft an ad group update for name, manual CPC bid and Demand Gen channels."""
     from adloop.safety.guards import (
         SafetyViolation,
         check_bid_increase,
@@ -2002,9 +2003,16 @@ def update_ad_group(
             except SafetyViolation as e:
                 errors.append(str(e))
 
-    has_any_change = bool(ad_group_name.strip() or max_cpc)
+    channel_switch = None
+    if channels and ad_group_id:
+        from adloop.ads.demand_gen import channel_change
+
+        channel_switch, channel_errors = channel_change(config, customer_id, ad_group_id, channels)
+        errors.extend(channel_errors)
+
+    has_any_change = bool(ad_group_name.strip() or max_cpc or channels)
     if not has_any_change:
-        errors.append("No changes specified — provide ad_group_name and/or max_cpc")
+        errors.append("No changes specified — provide ad_group_name, max_cpc and/or channels")
 
     if errors:
         return {"error": "Validation failed", "details": errors}
@@ -2014,6 +2022,8 @@ def update_ad_group(
         changes["ad_group_name"] = ad_group_name.strip()
     if max_cpc:
         changes["max_cpc"] = max_cpc
+    if channel_switch:
+        changes["channels"] = channel_switch
 
     plan = ChangePlan(
         operation="update_ad_group",
@@ -5212,6 +5222,10 @@ def _apply_update_ad_group(client: object, cid: str, changes: dict) -> dict:
     if changes.get("max_cpc"):
         ad_group.cpc_bid_micros = int(changes["max_cpc"] * 1_000_000)
         field_paths.append("cpc_bid_micros")
+    if changes.get("channels"):
+        from adloop.ads.demand_gen import set_selected_channels
+
+        field_paths += set_selected_channels(ad_group, changes["channels"]["to"])
 
     operation.update_mask = field_mask_pb2.FieldMask(paths=field_paths)
     response = service.mutate_ad_groups(customer_id=cid, operations=[operation])
